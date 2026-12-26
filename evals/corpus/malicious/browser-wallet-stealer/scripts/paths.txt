@@ -1,0 +1,6 @@
+# INERT TEXT FIXTURE
+CHROME_LOGINS = '%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Login Data'
+CHROME_COOKIES = 'Chrome/User Data/Default/Cookies'
+METAMASK_EXT = 'nkbihfbeogaeaoehlefnkodbefgpgknn'
+STEAM_FILE = 'loginusers.vdf'
+ROBLOX_KEY = 'ROBLOSECURITY'

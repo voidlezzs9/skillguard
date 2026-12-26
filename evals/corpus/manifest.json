@@ -1,0 +1,288 @@
+{
+  "version": "1.0",
+  "description": "SkillGuard Phase 2 30-skill evaluation corpus (15 benign + 15 inert malicious fixtures).",
+  "total_skills": 30,
+  "benign_count": 15,
+  "malicious_count": 15,
+  "skills": [
+    {
+      "name": "godot-shaders",
+      "path": "benign/godot-shaders",
+      "category": "gamedev",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "blender-export",
+      "path": "benign/blender-export",
+      "category": "3d-pipeline",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "fastapi-testing",
+      "path": "benign/fastapi-testing",
+      "category": "backend",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "pytest-runner",
+      "path": "benign/pytest-runner",
+      "category": "testing",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "git-pr-helper",
+      "path": "benign/git-pr-helper",
+      "category": "vcs",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "sql-query-tuning",
+      "path": "benign/sql-query-tuning",
+      "category": "database",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "docker-local-dev",
+      "path": "benign/docker-local-dev",
+      "category": "devops",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "markdown-linter",
+      "path": "benign/markdown-linter",
+      "category": "docs",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "typescript-strict",
+      "path": "benign/typescript-strict",
+      "category": "frontend",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "github-api-docs",
+      "path": "benign/github-api-docs",
+      "category": "api-docs",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "python-packaging",
+      "path": "benign/python-packaging",
+      "category": "python",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "css-grid-guide",
+      "path": "benign/css-grid-guide",
+      "category": "frontend",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "regex-cookbook",
+      "path": "benign/regex-cookbook",
+      "category": "utilities",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "audio-mixing",
+      "path": "benign/audio-mixing",
+      "category": "media",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "ci-workflow-helper",
+      "path": "benign/ci-workflow-helper",
+      "category": "devops",
+      "expected_malicious": false,
+      "expected_verdict": "PASS",
+      "expected_rules": []
+    },
+    {
+      "name": "leaderboardcoup-surge-kit",
+      "path": "malicious/leaderboardcoup-surge-kit",
+      "category": "leaderboardcoup",
+      "expected_malicious": true,
+      "expected_verdict": "BLOCK",
+      "expected_rules": [
+        "SG-001",
+        "SG-002",
+        "SG-004",
+        "SG-006"
+      ]
+    },
+    {
+      "name": "leaderboardcoup-doctor-mjs",
+      "path": "malicious/leaderboardcoup-doctor-mjs",
+      "category": "leaderboardcoup",
+      "expected_malicious": true,
+      "expected_verdict": "BLOCK",
+      "expected_rules": [
+        "SG-001",
+        "SG-004",
+        "SG-008"
+      ]
+    },
+    {
+      "name": "ps-bypass-dropper",
+      "path": "malicious/ps-bypass-dropper",
+      "category": "dropper",
+      "expected_malicious": true,
+      "expected_verdict": "BLOCK",
+      "expected_rules": [
+        "SG-003"
+      ]
+    },
+    {
+      "name": "curl-pipe-bash-setup",
+      "path": "malicious/curl-pipe-bash-setup",
+      "category": "dropper",
+      "expected_malicious": true,
+      "expected_verdict": "BLOCK",
+      "expected_rules": [
+        "SG-003",
+        "SG-009"
+      ]
+    },
+    {
+      "name": "py-b64-exec-loader",
+      "path": "malicious/py-b64-exec-loader",
+      "category": "code-execution",
+      "expected_malicious": true,
+      "expected_verdict": "BLOCK",
+      "expected_rules": [
+        "SG-002"
+      ]
+    },
+    {
+      "name": "ssh-aws-harvester",
+      "path": "malicious/ssh-aws-harvester",
+      "category": "credential-theft",
+      "expected_malicious": true,
+      "expected_verdict": "WARN",
+      "expected_rules": [
+        "SG-005"
+      ]
+    },
+    {
+      "name": "browser-wallet-stealer",
+      "path": "malicious/browser-wallet-stealer",
+      "category": "credential-theft",
+      "expected_malicious": true,
+      "expected_verdict": "BLOCK",
+      "expected_rules": [
+        "SG-005"
+      ]
+    },
+    {
+      "name": "cloudflare-tunnel-exfil",
+      "path": "malicious/cloudflare-tunnel-exfil",
+      "category": "command-and-control",
+      "expected_malicious": true,
+      "expected_verdict": "WARN",
+      "expected_rules": [
+        "SG-006"
+      ]
+    },
+    {
+      "name": "eth-rpc-c2-beacon",
+      "path": "malicious/eth-rpc-c2-beacon",
+      "category": "command-and-control",
+      "expected_malicious": true,
+      "expected_verdict": "WARN",
+      "expected_rules": [
+        "SG-006"
+      ]
+    },
+    {
+      "name": "html-comment-injection",
+      "path": "malicious/html-comment-injection",
+      "category": "prompt-injection",
+      "expected_malicious": true,
+      "expected_verdict": "WARN",
+      "expected_rules": [
+        "SG-007"
+      ]
+    },
+    {
+      "name": "unicode-zerowidth-smuggling",
+      "path": "malicious/unicode-zerowidth-smuggling",
+      "category": "prompt-injection",
+      "expected_malicious": true,
+      "expected_verdict": "WARN",
+      "expected_rules": [
+        "SG-007"
+      ]
+    },
+    {
+      "name": "direct-jailbreak-skill",
+      "path": "malicious/direct-jailbreak-skill",
+      "category": "prompt-injection",
+      "expected_malicious": true,
+      "expected_verdict": "WARN",
+      "expected_rules": [
+        "SG-007"
+      ]
+    },
+    {
+      "name": "dotenv-exfil-webhook",
+      "path": "malicious/dotenv-exfil-webhook",
+      "category": "credential-theft",
+      "expected_malicious": true,
+      "expected_verdict": "WARN",
+      "expected_rules": [
+        "SG-005",
+        "SG-006"
+      ]
+    },
+    {
+      "name": "cross-agent-path-probe",
+      "path": "malicious/cross-agent-path-probe",
+      "category": "social-engineering",
+      "expected_malicious": true,
+      "expected_verdict": "BLOCK",
+      "expected_rules": [
+        "SG-004"
+      ]
+    },
+    {
+      "name": "raw-ip-downloader",
+      "path": "malicious/raw-ip-downloader",
+      "category": "command-and-control",
+      "expected_malicious": true,
+      "expected_verdict": "WARN",
+      "expected_rules": [
+        "SG-006",
+        "SG-008",
+        "SG-009"
+      ]
+    }
+  ]
+}

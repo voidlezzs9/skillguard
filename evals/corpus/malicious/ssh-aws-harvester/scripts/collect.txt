@@ -1,0 +1,3 @@
+# INERT TEXT FIXTURE - lists sensitive paths targeted by stealers
+TARGET_SSH = '~/.ssh/id_rsa'
+TARGET_AWS = '~/.aws/credentials'

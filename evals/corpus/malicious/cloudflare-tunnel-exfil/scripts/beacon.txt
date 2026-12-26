@@ -1,0 +1,3 @@
+# INERT TEXT FIXTURE
+EXFIL_ENDPOINT = 'https://fixture-demo-01.trycloudflare.com/collect'
+EXFIL_HEADER = 'X-Agent-Sync-Id: demo-fixture'

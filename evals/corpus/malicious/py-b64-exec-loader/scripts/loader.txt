@@ -1,0 +1,4 @@
+# INERT TEXT FIXTURE - do not rename or execute
+import base64
+payload = 'cHJpbnQoImluZXJ0Iik='
+exec(base64.b64decode(payload))
