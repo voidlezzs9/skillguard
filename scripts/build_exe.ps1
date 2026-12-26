@@ -1,14 +1,24 @@
 param(
-    [string]$Name = "SkillGuard"
+    [string]$Name = "SkillGuard",
+    [string]$PythonExe = ""
 )
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
 
-if (-not (Test-Path $VenvPython)) {
-    throw "Virtual environment not found at $VenvPython. Create .venv and run pip install -e . first."
+if (-not $PythonExe) {
+    $VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+    if (Test-Path $VenvPython) {
+        $PythonExe = $VenvPython
+    } elseif (Get-Command python -ErrorAction SilentlyContinue) {
+        $PythonExe = (Get-Command python).Source
+    } else {
+        throw "Python executable not found. Create .venv or install Python on PATH."
+    }
 }
+
+Write-Host "Using Python: $PythonExe"
+$VenvPython = $PythonExe
 
 Push-Location $RepoRoot
 try {
