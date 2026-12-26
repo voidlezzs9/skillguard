@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -13,7 +14,8 @@ import zipfile
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from dotenv import load_dotenv
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
@@ -32,7 +34,15 @@ from scanner.rules import RULE_CATALOG
 from scanner.sarif import summary_to_sarif
 from scanner.semantic import run_semantic_audit
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+def _bundle_root() -> Path:
+    """Resolve asset base directory in both dev mode and PyInstaller _MEIPASS bundles."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        return Path(meipass)
+    return Path(__file__).resolve().parent.parent
+
+
+REPO_ROOT = _bundle_root()
 UI_INDEX_PATH = REPO_ROOT / "ui" / "index.html"
 BASELINE_PATH = REPO_ROOT / "evals" / "baseline.json"
 QUARANTINE_DIRNAME = ".skillguard_quarantine"
@@ -59,6 +69,26 @@ class TextScanRequest(BaseModel):
     skill_md: str
     script_name: str | None = None
     script_content: str | None = None
+    use_llm: bool = False
+    model: str = "gemini-3.5-flash-lite"
+
+
+def _resolve_gemini_api_key(header_key: str | None) -> str:
+    """Resolve BYOK key from header, exe-adjacent .env (frozen), or process env.
+
+    Never logs or persists the key value.
+    """
+    if header_key and header_key.strip():
+        return header_key.strip()
+
+    if getattr(sys, "frozen", False):
+        exe_env = Path(sys.executable).resolve().parent / ".env"
+        if exe_env.is_file():
+            load_dotenv(dotenv_path=exe_env, override=False)
+    else:
+        load_dotenv(override=False)
+
+    return (os.environ.get("GEMINI_API_KEY") or "").strip()
 
 
 class GateTestRequest(BaseModel):
@@ -223,7 +253,10 @@ def health() -> dict[str, Any]:
 
 
 @app.post("/api/scan")
-def api_scan(req: ScanRequest) -> dict[str, Any]:
+def api_scan(
+    req: ScanRequest,
+    x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
+) -> dict[str, Any]:
     """Scan a local skill folder or collection directory and emit guardrails + SARIF."""
     target = _resolve_target_path(req.path)
     if not target.exists() or not target.is_dir():
@@ -248,8 +281,11 @@ def api_scan(req: ScanRequest) -> dict[str, Any]:
     }
 
     if req.use_llm:
+        api_key = _resolve_gemini_api_key(x_gemini_api_key)
         response["semantic_audits"] = {
-            r.skill_name: run_semantic_audit(Path(r.path), r, model=req.model).model_dump()
+            r.skill_name: run_semantic_audit(
+                Path(r.path), r, model=req.model, api_key=api_key
+            ).model_dump()
             for r in summary.skills
         }
 
@@ -257,9 +293,13 @@ def api_scan(req: ScanRequest) -> dict[str, Any]:
 
 
 @app.post("/api/scan/text")
-def api_scan_text(req: TextScanRequest) -> dict[str, Any]:
+def api_scan_text(
+    req: TextScanRequest,
+    x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
+) -> dict[str, Any]:
     """Scan pasted SKILL.md and optional script text inside an isolated temp directory."""
     safe_skill = _safe_filename(req.skill_name, "pasted-skill")
+    semantic_audit: dict[str, Any] | None = None
     with tempfile.TemporaryDirectory(prefix="skillguard_web_") as tmp_dir:
         sdir = Path(tmp_dir) / safe_skill
         sdir.mkdir(parents=True, exist_ok=True)
@@ -288,8 +328,14 @@ def api_scan_text(req: TextScanRequest) -> dict[str, Any]:
             skills=[report],
         )
 
+        if req.use_llm:
+            api_key = _resolve_gemini_api_key(x_gemini_api_key)
+            semantic_audit = run_semantic_audit(
+                sdir, report, model=req.model, api_key=api_key
+            ).model_dump()
+
     guardrails = _build_guardrails([report])
-    return {
+    payload: dict[str, Any] = {
         "report": report.model_dump(),
         "hooks_json": guardrails["hooks_json"],
         "claude_settings_json": guardrails["claude_settings_json"],
@@ -298,6 +344,9 @@ def api_scan_text(req: TextScanRequest) -> dict[str, Any]:
         "network_allowlist": guardrails["network_allowlist"],
         "sarif": summary_to_sarif(summary),
     }
+    if semantic_audit is not None:
+        payload["semantic_audit"] = semantic_audit
+    return payload
 
 
 @app.post("/api/gate-test")

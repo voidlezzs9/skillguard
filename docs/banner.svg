@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-label="SkillGuard Unit SG-04 Banner">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#181817" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <pattern id="hazard" width="24" height="24" patternTransform="rotate(-45)" patternUnits="userSpaceOnUse">
+      <rect width="12" height="24" fill="#FACC15"/>
+      <rect x="12" width="12" height="24" fill="#161615"/>
+    </pattern>
+  </defs>
+
+  <!-- Concrete background + technical grid -->
+  <rect width="1200" height="260" fill="#E2E2DC"/>
+  <rect width="1200" height="260" fill="url(#grid)"/>
+
+  <!-- Hazard stripe top bar -->
+  <rect width="1200" height="10" fill="url(#hazard)"/>
+  <line x1="0" y1="10" x2="1200" y2="10" stroke="#161615" stroke-width="2"/>
+
+  <!-- Machined frame card -->
+  <rect x="44" y="36" width="1116" height="192" rx="4" fill="#161615"/>
+  <rect x="38" y="30" width="1116" height="192" rx="4" fill="#F0F0EB" stroke="#262624" stroke-width="2"/>
+
+  <!-- Left square SG hazard badge (hard offset shadow) -->
+  <rect x="74" y="64" width="84" height="84" rx="4" fill="#161615"/>
+  <rect x="68" y="58" width="84" height="84" rx="4" fill="#FACC15" stroke="#161615" stroke-width="2.5"/>
+  <text x="110" y="114" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="38" font-weight="800" fill="#161615" letter-spacing="-2">SG</text>
+
+  <!-- Technical kicker + title + subtitle -->
+  <text x="176" y="76" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#52524C" letter-spacing="2">UNIT SG-04 // FIELD-CALIBRATED AGENT SECURITY BENCH</text>
+  <text x="176" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="50" font-weight="800" fill="#161615" letter-spacing="3">SKILLGUARD</text>
+  <text x="176" y="146" font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#3F3F3A">Static 10-rule scanner, SHA-256 rug-pull lockfile &amp; multi-runtime pre-tool guardrail compiler</text>
+
+  <!-- Live telemetry readout strip -->
+  <line x1="68" y1="162" x2="1124" y2="162" stroke="#262624" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.4"/>
+
+  <!-- Chip 1: F1: 1.000 -->
+  <rect x="68" y="176" width="150" height="32" rx="3" fill="#161615" stroke="#161615" stroke-width="1"/>
+  <circle cx="84" cy="192" r="4" fill="#4ADE80"/>
+  <text x="96" y="196.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#F5F5F0">F1: 1.000</text>
+
+  <!-- Chip 2: 3.96ms p50 -->
+  <rect x="230" y="176" width="156" height="32" rx="3" fill="#161615" stroke="#161615" stroke-width="1"/>
+  <text x="308" y="196.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#FACC15">3.96ms p50</text>
+
+  <!-- Chip 3: 10 RULES -->
+  <rect x="398" y="176" width="136" height="32" rx="3" fill="#161615" stroke="#161615" stroke-width="1"/>
+  <text x="466" y="196.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#F5F5F0">10 RULES</text>
+
+  <!-- Chip 4: Multi-runtime -->
+  <rect x="546" y="176" width="322" height="32" rx="3" fill="#161615" stroke="#161615" stroke-width="1"/>
+  <text x="707" y="196.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#4ADE80">CLAUDE &#x00B7; CURSOR &#x00B7; GEMINI &#x00B7; CI</text>
+
+  <!-- Chip 5: Zero-LLM Core -->
+  <rect x="880" y="176" width="244" height="32" rx="3" fill="#161615" stroke="#161615" stroke-width="1"/>
+  <text x="1002" y="196.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#A1A19A">ZERO-LLM CORE // WIN64 EXE</text>
+
+  <!-- Corner bolt marks -->
+  <circle cx="52" cy="44" r="3" fill="#262624"/>
+  <circle cx="1140" cy="44" r="3" fill="#262624"/>
+  <circle cx="52" cy="208" r="3" fill="#262624"/>
+  <circle cx="1140" cy="208" r="3" fill="#262624"/>
+</svg>

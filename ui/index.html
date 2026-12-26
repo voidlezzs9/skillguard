@@ -252,7 +252,7 @@
 
     .grow { flex: 1 1 320px; }
 
-    input[type="text"], textarea {
+    input[type="text"], input[type="password"], textarea {
       width: 100%;
       background: #FFFFFF;
       color: var(--ink);
@@ -263,10 +263,17 @@
       font-size: 12.5px;
     }
 
-    input[type="text"]:focus, textarea:focus {
+    input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
       outline: 2px solid var(--hazard);
       outline-offset: 0;
       border-color: var(--ink);
+    }
+
+    .byok-input {
+      width: 245px;
+      max-width: 100%;
+      padding: 7px 10px;
+      font-size: 11.5px;
     }
 
     textarea {
@@ -853,6 +860,14 @@
             <input type="checkbox" id="use-llm" />
             <span>--llm (Gemini)</span>
           </label>
+          <input
+            type="password"
+            id="gemini-api-key"
+            class="byok-input hidden"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Optional GEMINI_API_KEY (session only)"
+          />
           <button class="btn" id="btn-scan-local" type="button">Run Scan</button>
         </div>
         <div class="row" style="margin-top:10px;">
@@ -1529,10 +1544,16 @@
         btn.disabled = true;
         btn.textContent = "Scanning...";
         try {
+          const useLlm = el("use-llm").checked;
+          const headers = { "Content-Type": "application/json" };
+          const apiKey = el("gemini-api-key").value.trim();
+          if (useLlm && apiKey) {
+            headers["X-Gemini-Api-Key"] = apiKey;
+          }
           const resp = await fetch("/api/scan", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ path, use_llm: el("use-llm").checked })
+            headers,
+            body: JSON.stringify({ path, use_llm: useLlm })
           });
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.detail || "Scan failed");
@@ -1562,10 +1583,16 @@
             script_name: scriptName,
             script_content: scriptContent
           };
+          const useLlm = el("use-llm").checked;
+          const headers = { "Content-Type": "application/json" };
+          const apiKey = el("gemini-api-key").value.trim();
+          if (useLlm && apiKey) {
+            headers["X-Gemini-Api-Key"] = apiKey;
+          }
           const resp = await fetch("/api/scan/text", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(reqBody)
+            headers,
+            body: JSON.stringify({ ...reqBody, use_llm: useLlm })
           });
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.detail || "Text scan failed");
@@ -1632,6 +1659,9 @@
       // Wire events
       el("tab-local").addEventListener("click", () => switchMode("local"));
       el("tab-paste").addEventListener("click", () => switchMode("paste"));
+      el("use-llm").addEventListener("change", () => {
+        el("gemini-api-key").classList.toggle("hidden", !el("use-llm").checked);
+      });
       el("btn-scan-local").addEventListener("click", scanLocalPath);
       el("btn-scan-text").addEventListener("click", scanPastedSkill);
       el("btn-gate-test").addEventListener("click", () => runGateTest());

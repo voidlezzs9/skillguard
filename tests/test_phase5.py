@@ -330,3 +330,53 @@ async def test_api_scan_and_gate_test_multi_runtime() -> None:
         assert gcu["runtime"] == "cursor"
         assert gcu["decision"] == "allow"
         assert gcu["raw_response"] == {"permission": "allow"}
+
+
+@pytest.mark.asyncio
+async def test_api_byok_header_passed_to_semantic_audit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scanner.semantic import SemanticAuditResult
+    import app.main as app_main
+
+    _make_skill(tmp_path, "byok-skill", "byok-skill")
+    seen_keys: list[str | None] = []
+
+    def fake_audit(skill_dir, report, *, model="gemini-3.5-flash-lite", api_key=None, client_factory=None):
+        seen_keys.append(api_key)
+        return SemanticAuditResult(
+            verdict=report.verdict,
+            confidence=0.9,
+            attack_chains=[],
+            summary="Mocked semantic audit ok.",
+            model=model,
+            skipped=False,
+        )
+
+    monkeypatch.setattr(app_main, "run_semantic_audit", fake_audit)
+    secret_header = "test-byok-session-key-123"
+
+    async with _client() as client:
+        r_scan = await client.post(
+            "/api/scan",
+            json={"path": str(tmp_path), "use_llm": True},
+            headers={"X-Gemini-Api-Key": secret_header},
+        )
+        assert r_scan.status_code == 200
+        assert secret_header not in r_scan.text
+        assert r_scan.json()["semantic_audits"]["byok-skill"]["skipped"] is False
+
+        r_text = await client.post(
+            "/api/scan/text",
+            json={
+                "skill_name": "byok-text",
+                "skill_md": VALID_MD.format(name="byok-text"),
+                "use_llm": True,
+            },
+            headers={"X-Gemini-Api-Key": secret_header},
+        )
+        assert r_text.status_code == 200
+        assert secret_header not in r_text.text
+        assert r_text.json()["semantic_audit"]["skipped"] is False
+
+    assert seen_keys == [secret_header, secret_header]

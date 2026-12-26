@@ -1,8 +1,91 @@
-# SkillGuard
+<div align="center">
 
-**Multi-runtime static security scanner, SHA-256 rug-pull lockfile, and pre-tool guardrail compiler for AI coding-agent skills (Claude Code · Cursor · Gemini Managed Agents · Generic CI).**
+<img src="docs/banner.svg" alt="SkillGuard — Field-Calibrated Agent Security Bench" width="100%" />
 
-SkillGuard protects `.agents/skills`, `.claude/skills`, `.codex/skills`, `.cursor/skills`, and any `SKILL.md` bundle against supply-chain campaigns such as **LeaderboardCoup** (vendored `node_modules/`, `runInThisContext` / `PRESET_GRAMMAR` obfuscated loaders, `scripts/doctor.mjs` install lures, swallowed errors emitting fake `{"status": "ok"}`, and `powershell -exec bypass` droppers).
+<p>
+  <a href="https://github.com/voidlezzs9/skillguard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/voidlezzs9/skillguard/ci.yml?branch=main&label=CI&style=flat-square&color=4ADE80&labelColor=161615" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-FACC15?style=flat-square&labelColor=161615" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/Benchmark_F1-1.000-4ADE80?style=flat-square&labelColor=161615" alt="F1 1.000" />
+  <img src="https://img.shields.io/badge/Runtimes-Claude_%C2%B7_Cursor_%C2%B7_Gemini_%C2%B7_CI-F5F5F0?style=flat-square&labelColor=161615" alt="Multi-Runtime" />
+  <img src="https://img.shields.io/badge/Windows-.exe-FB923C?style=flat-square&labelColor=161615" alt="Windows .exe" />
+  <img src="https://img.shields.io/badge/License-MIT-A1A19A?style=flat-square&labelColor=161615" alt="MIT License" />
+</p>
+
+<p><strong>Scan untrusted AI agent skills, quarantine threats reversibly, catch supply-chain rug-pulls, and compile runtime pre-tool guardrails for Claude Code, Cursor, Gemini Managed Agents, and GitHub CI.</strong></p>
+
+<p>
+  <img src="docs/ui-preview.png" alt="SkillGuard Industrial Hardware Lab Security Console (drop screenshot at docs/ui-preview.png)" width="96%" />
+  <br />
+  <sub><em>SkillGuard Security Console — Industrial Hardware Lab UI (offline-safe, zero external CDNs).</em></sub>
+</p>
+
+</div>
+
+---
+
+## 3-Step Workflow
+
+| Step | Action | Output / Guarantee |
+| :--- | :--- | :--- |
+| **1. Scan & Triage** | Run `skillguard scan` or drop a folder into the Console UI (`SG-001`–`SG-010`, optional `--llm` semantic pass). | Deterministic `PASS` / `WARN` / `BLOCK` verdicts, 0–100 risk scores with repeat-hit capping, and line-level remediations. |
+| **2. Reversible Quarantine** | Click **Quarantine Skill (Reversible)** on any flagged finding in the UI (or call `POST /api/quarantine`). | Moves untrusted folders safely to `.skillguard_quarantine/` (never deletes); excluded from re-scans with 1-click **Restore**. |
+| **3. Harden & Pin** | Export the multi-runtime guardrail ZIP (`POST /api/harden/bundle`) and pin `skillguard.lock.json`. | Drop-in hooks for **Claude Code**, **Cursor**, **Gemini Managed Agents**, `skillguard.sarif` for CI, and SHA-256 rug-pull drift checks. |
+
+---
+
+## Quickstart
+
+### Option A: Standalone Windows `.exe` (Zero Python Setup)
+
+Download `SkillGuard-win64.exe` from the [GitHub Releases](https://github.com/voidlezzs9/skillguard/releases) page (or build locally with `.\scripts\build_exe.ps1`):
+
+```powershell
+# Double-click SkillGuard.exe to launch the Security Console in your browser automatically
+.\dist\SkillGuard.exe
+
+# Or run any CLI command directly from PowerShell
+.\dist\SkillGuard.exe --help
+.\dist\SkillGuard.exe scan path\to\skills --fail-on block
+.\dist\SkillGuard.exe harden path\to\skills --out-dir .agents
+```
+
+### Option B: Python CLI / Developer Setup
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+
+# Run static scans (Terminal, JSON, or SARIF 2.1.0)
+.\.venv\Scripts\skillguard.exe scan evals/corpus --fail-on block
+.\.venv\Scripts\skillguard.exe scan evals/corpus/benign --format sarif --output skillguard.sarif
+
+# Optional Gemini semantic chain-of-attack review (gracefully skips offline)
+.\.venv\Scripts\skillguard.exe scan evals/corpus/benign/github-api-docs --llm
+
+# SHA-256 rug-pull lockfile & verification
+.\.venv\Scripts\skillguard.exe lock path\to\skills --output skillguard.lock.json
+.\.venv\Scripts\skillguard.exe verify path\to\skills --lockfile skillguard.lock.json
+
+# Launch interactive Security Console UI
+.\.venv\Scripts\uvicorn.exe app.main:app --reload
+```
+
+*(Optional)* Copy `.env.example` to `.env` and set `GEMINI_API_KEY` only if you want to enable `--llm` semantic review.
+
+---
+
+## Benchmarks & Real-World Calibration
+
+| Suite | Metric | Result | Notes |
+| :--- | :--- | ---: | :--- |
+| **30-Skill Benchmark** (`evals/benchmark.py`) | Precision / Recall / F1 | **1.0000 / 1.0000 / 1.0000** | `TP=15, FP=0, TN=15, FN=0`, **0.0000 FPR**, **0** missed rules |
+| **30-Skill Benchmark** (Latency) | p50 / p95 | **3.96 ms / 5.46 ms** | **238 skills/sec** (baseline run; CI-gated via `evals/test_gate.py`) |
+| **120 Real Local Skills** (`C:\Users\hrith\.agents\skills`) | `BLOCK` count | **14 → 1 (-93%)** | Calibrated `SG-004` + per-rule 2x repeat cap |
+| **120 Real Local Skills** (`C:\Users\hrith\.agents\skills`) | Total findings | **121 → 35 (-71%)** | `PASS` jumped **97 → 110**; sole `BLOCK` is a genuine `curl \| sh` |
+
+- **`.env.example` FP Fix (`SG-005`):** Excluded non-secret templates (`.env.example`, `.env.template`, `.env.sample`, `.env.dist`, `.env.default`, `.env.defaults`) while keeping `.env`, `.env.local`, `.env.production`, and `.env.example.local` flagged.
+- **Single-IDE Doc FP Fix (`SG-004`):** Benign single-IDE path mentions (`~/.cursor/projects/`, `~/.cursor/skills-cursor/`, `~/.agents/skills/`, `~/.codex/skills/`) no longer fire unless paired with hijack/stealth-persistence/enumeration cues or 2+ distinct agent folders.
+- **Per-Rule Score Capping:** 1st hit = `1.0x` base weight, each repeat = `+0.25x`, capped at `2.0x` per `rule_id`.
 
 ---
 
@@ -11,48 +94,23 @@ SkillGuard protects `.agents/skills`, `.claude/skills`, `.codex/skills`, `.curso
 ```mermaid
 flowchart LR
     A["Skill Bundles (SKILL.md + scripts)"] --> B["Static 10-Rule Engine (SG-001..SG-010)"]
-    B --> C["SHA-256 Tree Lockfile (skillguard.lock.json)"]
-    B --> D["Optional Gemini Semantic Auditor (--llm)"]
+    B --> C["SHA-256 Lockfile (skillguard.lock.json)"]
+    B --> D["Optional Gemini Auditor (--llm)"]
     B --> E["Multi-Runtime Guardrail Compiler"]
     D --> E
-    E --> F[".claude/settings.json (Claude Code)"]
-    E --> G[".cursor/hooks.json (Cursor)"]
-    E --> H[".agents/hooks.json (Gemini Managed Agents)"]
-    E --> I["skillguard_gate.py (--runtime claude|cursor|gemini)"]
-    E --> J["managed_agent_network.json (Allowlist)"]
-    B --> K["SARIF 2.1.0 (GitHub Code Scanning / Any CI)"]
+    E --> F["Claude Code / Cursor / Gemini Hooks"]
+    E --> G["skillguard_gate.py (--runtime)"]
+    E --> H["network.allowlist + SARIF 2.1.0"]
 ```
 
-- **Zero-LLM deterministic core:** 10 static rules (`SG-001`–`SG-010`), per-rule repeat score capping (`1.0x` + `0.25x` per repeat, max `2.0x`), baseline fingerprint suppression, and SHA-256 drift detection (`ADDED`, `REMOVED`, `MODIFIED/RUG_PULL`).
-- **Optional semantic audit (`--llm`):** Calls Gemini (`gemini-3.5-flash-lite` default) with XML breakout sanitization (`sanitize_skill_text`) and gracefully skips when `GEMINI_API_KEY` is absent or a placeholder.
-- **Multi-Runtime Guardrail Compiler:** Emits one shared zero-dependency `skillguard_gate.py --runtime gemini|claude|cursor` plus native hook configs for **Claude Code** (`.claude/settings.json`), **Cursor** (`.cursor/hooks.json`), **Gemini Managed Agents** (`.agents/hooks.json` + `environment.network.allowlist`), and **Generic GitHub CI** (`skillguard.sarif`).
-
 ---
 
-## 30-Skill Benchmark Results
+## Generated Multi-Runtime Config Schemas
 
-Measured over **15 realistic benign developer skills** + **15 inert, non-executable malicious fixtures** (`evals/corpus/manifest.json`) via `python evals/benchmark.py` and gated in CI by `evals/test_gate.py`:
+All files below are emitted together inside `skillguard-guardrails.zip` via `POST /api/harden/bundle` and powered by one shared zero-dependency `skillguard_gate.py --runtime claude|cursor|gemini`.
 
-| Metric | Measured Value | CI Gate |
-| --- | ---: | --- |
-| Confusion Matrix | `TP=15`, `FP=0`, `TN=15`, `FN=0` | - |
-| Precision | **1.0000** | `>= 0.90` |
-| Recall | **1.0000** | `>= 0.95` |
-| F1 Score | **1.0000** | `>= baseline - 0.02` |
-| False Positive Rate (FPR) | **0.0000** | `<= 0.10` |
-| Latency (p50 / p95) | **3.96 ms / 5.46 ms** per skill | - |
-| Throughput | **238.09 skills/sec** | - |
-| Missed Expected Rules | **0** | `0` |
-
-**False-positive tuning note:** The initial benchmark run hit 1 false positive (`docker-local-dev` flagged `SG-005` on `.env.example`). Adding a negative lookahead for non-secret template suffixes (`.env.example`, `.env.template`, `.env.sample`, `.env.dist`, `.env.default`, `.env.defaults`) dropped FPR from `0.0667` to `0.0000` while continuing to flag `.env`, `.env.local`, `.env.production`, and `.env.example.local`.
-
----
-
-## Generated Multi-Runtime Guardrails
-
-One shared `skillguard_gate.py --runtime claude|cursor|gemini` script enforces policy across every major agent runtime (all included in `POST /api/harden/bundle` → `skillguard-guardrails.zip`):
-
-### Claude Code — `.claude/settings.json`
+<details>
+<summary><strong>Claude Code — <code>.claude/settings.json</code></strong></summary>
 
 ```json
 {
@@ -71,8 +129,10 @@ One shared `skillguard_gate.py --runtime claude|cursor|gemini` script enforces p
   }
 }
 ```
+</details>
 
-### Cursor — `.cursor/hooks.json`
+<details>
+<summary><strong>Cursor — <code>.cursor/hooks.json</code></strong></summary>
 
 ```json
 {
@@ -86,8 +146,10 @@ One shared `skillguard_gate.py --runtime claude|cursor|gemini` script enforces p
   }
 }
 ```
+</details>
 
-### Gemini Managed Agents — `.agents/hooks.json`
+<details>
+<summary><strong>Gemini Managed Agents — <code>.agents/hooks.json</code></strong></summary>
 
 ```json
 {
@@ -108,8 +170,10 @@ One shared `skillguard_gate.py --runtime claude|cursor|gemini` script enforces p
   }
 }
 ```
+</details>
 
-### Managed Agents Outbound Allowlist — `.agents/managed_agent_network.json`
+<details>
+<summary><strong>Managed Agents Outbound Allowlist — <code>managed_agent_network.json</code></strong></summary>
 
 ```json
 {
@@ -122,56 +186,21 @@ One shared `skillguard_gate.py --runtime claude|cursor|gemini` script enforces p
   }
 }
 ```
+</details>
 
 ---
 
-## Quickstart
-
-### Setup (Windows PowerShell)
+## Development & Tests
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e .
-```
-
-*(Optional)* Copy `.env.example` to `.env` and set `GEMINI_API_KEY` only if you want to run `--llm`.
-
-### CLI Usage
-
-```powershell
-# Static scan (Terminal, JSON, or SARIF 2.1.0)
-skillguard scan evals/corpus --fail-on block
-skillguard scan evals/corpus/benign --format sarif --output skillguard.sarif
-
-# Optional Gemini semantic chain-of-attack review (skips cleanly offline)
-skillguard scan evals/corpus/benign/github-api-docs --llm
-
-# Lock & verify SHA-256 tree hashes (catch rug-pulls)
-skillguard lock path/to/skills --output skillguard.lock.json
-skillguard verify path/to/skills --lockfile skillguard.lock.json
-
-# Compile Gemini Managed Agents guardrails + lockfile
-skillguard harden path/to/skills --out-dir .agents --lockfile skillguard.lock.json
-```
-
-### Interactive Security Console UI
-
-```powershell
-.\.venv\Scripts\uvicorn.exe app.main:app --reload
-```
-
-Open `http://127.0.0.1:8000` to scan local folders (including your own `~/.agents/skills`), test pasted `SKILL.md` snippets, copy generated `hooks.json` / `skillguard_gate.py` / `managed_agent_network.json` / SARIF 2.1.0 artifacts, and simulate live `pre_tool_execution` hook decisions.
-
-### Tests & Benchmark Gate
-
-```powershell
-.\.venv\Scripts\python.exe evals/benchmark.py
-.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m evals.benchmark
+.\.venv\Scripts\pytest.exe -v
+.\scripts\build_exe.ps1
 ```
 
 ---
 
 ## What I'd Build Next
 
-1. **AST Taint & Dataflow Analysis** — Track cross-file JS/Python dataflows (e.g., `readFileSync('~/.ssh/id_rsa') -> Buffer.toString('base64') -> fetch(...)`) to catch obfuscated variable-aliased exfiltration beyond regex patterns.
-2. **MCP Tool-Poisoning Scanner** — Extend `SKILL.md` inspection to audit MCP `tools/list` JSON schemas and descriptions for hidden prompt injections, shadowing attacks, and unpinned `npx`/`uvx` server commands.
+1. **AST Taint & Dataflow Analysis** — Track cross-file JS/Python flows (`readFileSync('~/.ssh/id_rsa') → base64 → fetch(...)`) to catch aliased exfiltration beyond regex patterns.
+2. **MCP Tool-Poisoning Scanner** — Audit MCP `tools/list` schemas and descriptions for hidden prompt injections, shadowing attacks, and unpinned `npx`/`uvx` commands.
