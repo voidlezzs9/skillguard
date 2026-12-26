@@ -32,3 +32,4 @@ include = ["scanner*", "cli*", "guardrails*", "app*"]
 testpaths = ["tests", "evals/test_gate.py"]
 norecursedirs = ["corpus", ".venv", ".git", "__pycache__"]
 pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
