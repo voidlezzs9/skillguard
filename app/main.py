@@ -7,7 +7,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import zipfile
@@ -351,34 +350,27 @@ def api_scan_text(
 
 @app.post("/api/gate-test")
 def api_gate_test(req: GateTestRequest) -> dict[str, Any]:
-    """Simulate a pre-tool hook check for gemini, claude, or cursor runtimes."""
+    """Simulate a pre-tool hook check for gemini, claude, or cursor runtimes.
+
+    Executes the exact generated skillguard_gate.py source in-process so it
+    works identically in dev mode and inside PyInstaller standalone .exe builds
+    (where sys.executable is the frozen .exe rather than python.exe).
+    """
     gate_source = render_gate_script(blocked_domains=req.blocked_domains)
     event = {"tool": "code_execution", "args": {"command": req.command}}
 
-    with tempfile.TemporaryDirectory(prefix="skillguard_gate_") as tmp_dir:
-        gate_file = Path(tmp_dir) / "skillguard_gate.py"
-        gate_file.write_text(gate_source, encoding="utf-8")
-        proc = subprocess.run(
-            [sys.executable, str(gate_file), "--runtime", req.runtime],
-            input=json.dumps(event),
-            text=True,
-            capture_output=True,
-            timeout=5,
-            check=False,
-        )
-
-    if proc.returncode != 0:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Gate execution failed: {proc.stderr.strip() or 'non-zero exit'}",
-        )
-
+    ns: dict[str, Any] = {"__name__": "skillguard_gate_sim"}
     try:
-        raw_response = json.loads(proc.stdout.strip())
-    except json.JSONDecodeError as exc:
+        exec(compile(gate_source, "skillguard_gate.py", "exec"), ns)
+        strings: list[str] = []
+        ns["_collect_strings"](event, strings)
+        payload_text = "\n".join(strings)
+        decision_dict = ns["evaluate_payload"](payload_text)
+        raw_response = ns["format_runtime_response"](decision_dict, req.runtime)
+    except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail=f"Gate returned invalid JSON: {exc}",
+            detail=f"Gate evaluation failed: {exc}",
         ) from exc
 
     # Normalize decision & reason across runtime-native JSON schemas.
