@@ -1,8 +1,8 @@
 # SkillGuard
 
-**Static security scanner, SHA-256 rug-pull lockfile, and Gemini Managed Agents guardrail compiler for AI coding-agent skills.**
+**Multi-runtime static security scanner, SHA-256 rug-pull lockfile, and pre-tool guardrail compiler for AI coding-agent skills (Claude Code · Cursor · Gemini Managed Agents · Generic CI).**
 
-SkillGuard protects `.agents/skills`, `.claude/skills`, `.codex/skills`, and `SKILL.md` bundles against supply-chain campaigns such as **LeaderboardCoup** (vendored `node_modules/`, `runInThisContext` / `PRESET_GRAMMAR` obfuscated loaders, `scripts/doctor.mjs` install lures, swallowed errors emitting fake `{"status": "ok"}`, and `powershell -exec bypass` droppers).
+SkillGuard protects `.agents/skills`, `.claude/skills`, `.codex/skills`, `.cursor/skills`, and any `SKILL.md` bundle against supply-chain campaigns such as **LeaderboardCoup** (vendored `node_modules/`, `runInThisContext` / `PRESET_GRAMMAR` obfuscated loaders, `scripts/doctor.mjs` install lures, swallowed errors emitting fake `{"status": "ok"}`, and `powershell -exec bypass` droppers).
 
 ---
 
@@ -13,17 +13,19 @@ flowchart LR
     A["Skill Bundles (SKILL.md + scripts)"] --> B["Static 10-Rule Engine (SG-001..SG-010)"]
     B --> C["SHA-256 Tree Lockfile (skillguard.lock.json)"]
     B --> D["Optional Gemini Semantic Auditor (--llm)"]
-    B --> E["Managed Agents Guardrail Compiler"]
+    B --> E["Multi-Runtime Guardrail Compiler"]
     D --> E
-    E --> F[".agents/hooks.json (pre_tool_execution)"]
-    E --> G["skillguard_gate.py (Runtime Gate)"]
-    E --> H["managed_agent_network.json (Allowlist)"]
-    B --> I["SARIF 2.1.0 (GitHub Code Scanning)"]
+    E --> F[".claude/settings.json (Claude Code)"]
+    E --> G[".cursor/hooks.json (Cursor)"]
+    E --> H[".agents/hooks.json (Gemini Managed Agents)"]
+    E --> I["skillguard_gate.py (--runtime claude|cursor|gemini)"]
+    E --> J["managed_agent_network.json (Allowlist)"]
+    B --> K["SARIF 2.1.0 (GitHub Code Scanning / Any CI)"]
 ```
 
-- **Zero-LLM deterministic core:** 10 static rules (`SG-001`–`SG-010`), capped 0–100 risk scoring, baseline fingerprint suppression, and SHA-256 drift detection (`ADDED`, `REMOVED`, `MODIFIED/RUG_PULL`).
+- **Zero-LLM deterministic core:** 10 static rules (`SG-001`–`SG-010`), per-rule repeat score capping (`1.0x` + `0.25x` per repeat, max `2.0x`), baseline fingerprint suppression, and SHA-256 drift detection (`ADDED`, `REMOVED`, `MODIFIED/RUG_PULL`).
 - **Optional semantic audit (`--llm`):** Calls Gemini (`gemini-3.5-flash-lite` default) with XML breakout sanitization (`sanitize_skill_text`) and gracefully skips when `GEMINI_API_KEY` is absent or a placeholder.
-- **Guardrail Compiler (`skillguard harden`):** Compiles Google's exact Gemini Managed Agents `.agents/hooks.json`, a standalone zero-dependency `skillguard_gate.py`, and a least-privilege `environment.network.allowlist` JSON.
+- **Multi-Runtime Guardrail Compiler:** Emits one shared zero-dependency `skillguard_gate.py --runtime gemini|claude|cursor` plus native hook configs for **Claude Code** (`.claude/settings.json`), **Cursor** (`.cursor/hooks.json`), **Gemini Managed Agents** (`.agents/hooks.json` + `environment.network.allowlist`), and **Generic GitHub CI** (`skillguard.sarif`).
 
 ---
 
@@ -46,11 +48,46 @@ Measured over **15 realistic benign developer skills** + **15 inert, non-executa
 
 ---
 
-## Generated Gemini Managed Agents Guardrails
+## Generated Multi-Runtime Guardrails
 
-Running `skillguard harden evals/corpus/benign/github-api-docs` emits exact Managed Agents configs:
+One shared `skillguard_gate.py --runtime claude|cursor|gemini` script enforces policy across every major agent runtime (all included in `POST /api/harden/bundle` → `skillguard-guardrails.zip`):
 
-### `.agents/hooks.json`
+### Claude Code — `.claude/settings.json`
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/skillguard_gate.py --runtime claude"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Cursor — `.cursor/hooks.json`
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "python3 .cursor/hooks/skillguard_gate.py --runtime cursor"
+      }
+    ]
+  }
+}
+```
+
+### Gemini Managed Agents — `.agents/hooks.json`
 
 ```json
 {
@@ -72,7 +109,7 @@ Running `skillguard harden evals/corpus/benign/github-api-docs` emits exact Mana
 }
 ```
 
-### `.agents/managed_agent_network.json`
+### Managed Agents Outbound Allowlist — `.agents/managed_agent_network.json`
 
 ```json
 {

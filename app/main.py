@@ -11,13 +11,15 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from guardrails.compiler import (
+    compile_claude_settings_json,
+    compile_cursor_hooks_json,
     compile_hooks_json,
     compile_network_allowlist,
     is_blocked_domain,
@@ -62,6 +64,7 @@ class TextScanRequest(BaseModel):
 class GateTestRequest(BaseModel):
     command: str
     blocked_domains: list[str] = Field(default_factory=list)
+    runtime: Literal["gemini", "claude", "cursor"] = "gemini"
 
 
 class LockRequest(BaseModel):
@@ -122,6 +125,8 @@ def _build_guardrails(
     blocked = _collect_blocked_domains(reports)
     return {
         "hooks_json": compile_hooks_json(hook_script_path=hook_script_path),
+        "claude_settings_json": compile_claude_settings_json(),
+        "cursor_hooks_json": compile_cursor_hooks_json(),
         "gate_script": render_gate_script(blocked_domains=blocked),
         "network_allowlist": compile_network_allowlist(reports),
     }
@@ -167,22 +172,34 @@ def _write_quarantine_manifest(quarantine_root: Path, data: dict[str, str]) -> N
 
 def _render_install_md(summary: ScanSummary, allowed_count: int) -> str:
     return (
-        "# SkillGuard Guardrail Bundle — Deployment Guide\n\n"
+        "# SkillGuard Multi-Runtime Guardrail Bundle — Deployment Guide\n\n"
         f"- Scanned skills: `{summary.total_skills}` "
         f"(PASS: `{summary.passed}`, WARN: `{summary.warned}`, BLOCK: `{summary.blocked}`)\n"
         f"- Allowed outbound domains: `{allowed_count}`\n\n"
-        "## 1. Install Pre-Tool Security Hook (Gemini Managed Agents)\n\n"
-        "Copy `.agents/hooks.json` and `.agents/skillguard_gate.py` into your agent "
-        "workspace root. Ensure `python3` is available inside the execution environment.\n"
-        "The hook intercepts `code_execution` calls and returns `{\"decision\": \"allow\"}` "
-        "or `{\"decision\": \"deny\", \"reason\": \"...\"}` before dangerous commands run.\n\n"
-        "## 2. Apply Outbound Network Allowlist\n\n"
-        "Merge `managed_agent_network.json` into your Gemini Managed Agents environment "
-        "config (`environment.network.allowlist`) to restrict egress strictly to verified "
-        "benign domains.\n\n"
-        "## 3. Upload SARIF to GitHub Code Scanning\n\n"
-        "Upload `skillguard.sarif` in GitHub Actions using `github/codeql-action/upload-sarif@v3` "
-        "so pull requests introducing risky skills are flagged directly in Security alerts.\n"
+        "Every runtime below uses the exact same zero-dependency `skillguard_gate.py` "
+        "with `--runtime gemini|claude|cursor` (reads stdin JSON, prints native stdout JSON, exit 0).\n\n"
+        "## 1. Claude Code (`.claude/settings.json`)\n\n"
+        "Copy `.claude/settings.json` and `.claude/hooks/skillguard_gate.py` into your project root.\n"
+        "```bash\n"
+        "mkdir -p .claude/hooks\n"
+        "cp .claude/settings.json /path/to/repo/.claude/settings.json\n"
+        "cp .claude/hooks/skillguard_gate.py /path/to/repo/.claude/hooks/skillguard_gate.py\n"
+        "```\n"
+        "Hooks `Bash|Write|Edit` via `PreToolUse` and returns `hookSpecificOutput.permissionDecision: \"deny\"` on risk.\n\n"
+        "## 2. Cursor (`.cursor/hooks.json`)\n\n"
+        "Copy `.cursor/hooks.json` and `.cursor/hooks/skillguard_gate.py` into your project root.\n"
+        "```bash\n"
+        "mkdir -p .cursor/hooks\n"
+        "cp .cursor/hooks.json /path/to/repo/.cursor/hooks.json\n"
+        "cp .cursor/hooks/skillguard_gate.py /path/to/repo/.cursor/hooks/skillguard_gate.py\n"
+        "```\n"
+        "Hooks `beforeShellExecution` and returns `{\"permission\": \"allow\"|\"deny\", \"user_message\": ..., \"agent_message\": ...}`.\n\n"
+        "## 3. Gemini Managed Agents (`.agents/hooks.json`)\n\n"
+        "Copy `.agents/hooks.json` and `.agents/skillguard_gate.py` into your agent workspace root, "
+        "and merge `managed_agent_network.json` into your environment config (`environment.network.allowlist`).\n\n"
+        "## 4. Generic GitHub Actions CI (`skillguard.sarif`)\n\n"
+        "Upload `skillguard.sarif` with `github/codeql-action/upload-sarif@v3` so pull requests "
+        "introducing risky skills fail or annotate directly in GitHub Code Scanning (works for any agent).\n"
     )
 
 
@@ -223,6 +240,8 @@ def api_scan(req: ScanRequest) -> dict[str, Any]:
         "summary": summary.model_dump(),
         "reports": [r.model_dump() for r in summary.skills],
         "hooks_json": guardrails["hooks_json"],
+        "claude_settings_json": guardrails["claude_settings_json"],
+        "cursor_hooks_json": guardrails["cursor_hooks_json"],
         "gate_script": guardrails["gate_script"],
         "network_allowlist": guardrails["network_allowlist"],
         "sarif": sarif,
@@ -273,6 +292,8 @@ def api_scan_text(req: TextScanRequest) -> dict[str, Any]:
     return {
         "report": report.model_dump(),
         "hooks_json": guardrails["hooks_json"],
+        "claude_settings_json": guardrails["claude_settings_json"],
+        "cursor_hooks_json": guardrails["cursor_hooks_json"],
         "gate_script": guardrails["gate_script"],
         "network_allowlist": guardrails["network_allowlist"],
         "sarif": summary_to_sarif(summary),
@@ -280,8 +301,8 @@ def api_scan_text(req: TextScanRequest) -> dict[str, Any]:
 
 
 @app.post("/api/gate-test")
-def api_gate_test(req: GateTestRequest) -> dict[str, str | None]:
-    """Simulate a pre_tool_execution hook check using the generated skillguard_gate.py."""
+def api_gate_test(req: GateTestRequest) -> dict[str, Any]:
+    """Simulate a pre-tool hook check for gemini, claude, or cursor runtimes."""
     gate_source = render_gate_script(blocked_domains=req.blocked_domains)
     event = {"tool": "code_execution", "args": {"command": req.command}}
 
@@ -289,7 +310,7 @@ def api_gate_test(req: GateTestRequest) -> dict[str, str | None]:
         gate_file = Path(tmp_dir) / "skillguard_gate.py"
         gate_file.write_text(gate_source, encoding="utf-8")
         proc = subprocess.run(
-            [sys.executable, str(gate_file)],
+            [sys.executable, str(gate_file), "--runtime", req.runtime],
             input=json.dumps(event),
             text=True,
             capture_output=True,
@@ -304,16 +325,34 @@ def api_gate_test(req: GateTestRequest) -> dict[str, str | None]:
         )
 
     try:
-        parsed = json.loads(proc.stdout.strip())
+        raw_response = json.loads(proc.stdout.strip())
     except json.JSONDecodeError as exc:
         raise HTTPException(
             status_code=500,
             detail=f"Gate returned invalid JSON: {exc}",
         ) from exc
 
+    # Normalize decision & reason across runtime-native JSON schemas.
+    if req.runtime == "claude":
+        hook_out = raw_response.get("hookSpecificOutput") or {}
+        if hook_out.get("permissionDecision") == "deny":
+            decision = "deny"
+            reason = hook_out.get("permissionDecisionReason")
+        else:
+            decision = "allow"
+            reason = None
+    elif req.runtime == "cursor":
+        decision = str(raw_response.get("permission", "allow"))
+        reason = raw_response.get("user_message") if decision == "deny" else None
+    else:
+        decision = str(raw_response.get("decision", "allow"))
+        reason = raw_response.get("reason")
+
     return {
-        "decision": str(parsed.get("decision", "allow")),
-        "reason": parsed.get("reason"),
+        "runtime": req.runtime,
+        "decision": decision,
+        "reason": reason,
+        "raw_response": raw_response,
     }
 
 
@@ -420,11 +459,25 @@ def api_harden_bundle(req: HardenBundleRequest) -> Response:
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        # Gemini Managed Agents
         zf.writestr(
             ".agents/hooks.json",
             json.dumps(guardrails["hooks_json"], indent=2) + "\n",
         )
         zf.writestr(".agents/skillguard_gate.py", guardrails["gate_script"])
+        # Claude Code
+        zf.writestr(
+            ".claude/settings.json",
+            json.dumps(guardrails["claude_settings_json"], indent=2) + "\n",
+        )
+        zf.writestr(".claude/hooks/skillguard_gate.py", guardrails["gate_script"])
+        # Cursor
+        zf.writestr(
+            ".cursor/hooks.json",
+            json.dumps(guardrails["cursor_hooks_json"], indent=2) + "\n",
+        )
+        zf.writestr(".cursor/hooks/skillguard_gate.py", guardrails["gate_script"])
+        # Network allowlist + Generic CI SARIF + Multi-runtime guide
         zf.writestr(
             "managed_agent_network.json",
             json.dumps(guardrails["network_allowlist"], indent=2) + "\n",

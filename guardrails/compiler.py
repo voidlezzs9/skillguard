@@ -82,6 +82,43 @@ def compile_hooks_json(
     }
 
 
+def compile_claude_settings_json(
+    gate_command: str = "python3 .claude/hooks/skillguard_gate.py --runtime claude",
+) -> dict[str, Any]:
+    """Emit Claude Code .claude/settings.json PreToolUse hook configuration."""
+    return {
+        "hooks": {
+            "PreToolUse": [
+                {
+                    "matcher": "Bash|Write|Edit",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": gate_command,
+                        }
+                    ],
+                }
+            ]
+        }
+    }
+
+
+def compile_cursor_hooks_json(
+    gate_command: str = "python3 .cursor/hooks/skillguard_gate.py --runtime cursor",
+) -> dict[str, Any]:
+    """Emit Cursor .cursor/hooks.json beforeShellExecution hook configuration."""
+    return {
+        "version": 1,
+        "hooks": {
+            "beforeShellExecution": [
+                {
+                    "command": gate_command,
+                }
+            ]
+        },
+    }
+
+
 def render_gate_script(blocked_domains: list[str] | None = None) -> str:
     """Render a standalone, zero-dependency Python 3 pre_tool_execution gate script."""
     clean_blocked = sorted(
@@ -90,15 +127,19 @@ def render_gate_script(blocked_domains: list[str] | None = None) -> str:
     blocked_json = json.dumps(clean_blocked, indent=4)
 
     return f'''#!/usr/bin/env python3
-"""SkillGuard standalone pre_tool_execution gate for Gemini Managed Agents.
+"""SkillGuard standalone multi-runtime pre-tool security gate.
 
-Reads tool-call JSON from stdin and emits JSON to stdout:
-  {{"decision": "allow"}}
-  {{"decision": "deny", "reason": "..."}}
+Supports:
+  --runtime gemini  (default) Gemini Managed Agents pre_tool_execution schema
+  --runtime claude  Claude Code PreToolUse schema
+  --runtime cursor  Cursor beforeShellExecution schema
+
+Reads tool-call JSON from stdin and emits runtime-native JSON to stdout (exit 0).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -191,10 +232,50 @@ def evaluate_payload(payload_text: str) -> dict[str, str]:
     return {{"decision": "allow"}}
 
 
-def main() -> int:
+def format_runtime_response(decision: dict[str, str], runtime: str) -> dict[str, Any]:
+    """Format allow/deny decision into the target agent runtime's native hook schema."""
+    allowed = decision.get("decision") == "allow"
+    reason = decision.get("reason", "Blocked by SkillGuard security policy.")
+
+    if runtime == "claude":
+        if allowed:
+            return {{}}
+        return {{
+            "hookSpecificOutput": {{
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": reason,
+            }}
+        }}
+
+    if runtime == "cursor":
+        if allowed:
+            return {{"permission": "allow"}}
+        return {{
+            "permission": "deny",
+            "user_message": reason,
+            "agent_message": f"{{reason}} Choose a safer alternative without policy bypass or secret access.",
+        }}
+
+    # Default: Gemini Managed Agents
+    if allowed:
+        return {{"decision": "allow"}}
+    return {{"decision": "deny", "reason": reason}}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="SkillGuard pre-tool security gate.")
+    parser.add_argument(
+        "--runtime",
+        choices=("gemini", "claude", "cursor"),
+        default="gemini",
+        help="Target agent runtime hook response schema.",
+    )
+    args = parser.parse_args(argv)
+
     raw = sys.stdin.read()
     if not raw.strip():
-        print(json.dumps({{"decision": "allow"}}))
+        print(json.dumps(format_runtime_response({{"decision": "allow"}}, args.runtime)))
         return 0
 
     try:
@@ -206,7 +287,7 @@ def main() -> int:
         text = raw
 
     decision = evaluate_payload(text)
-    print(json.dumps(decision))
+    print(json.dumps(format_runtime_response(decision, args.runtime)))
     return 0
 
 

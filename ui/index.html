@@ -797,6 +797,22 @@
       word-break: break-all;
     }
 
+    .raw-json-out {
+      display: none;
+      margin-top: 8px;
+      padding: 9px 11px;
+      background: #0F0F0E;
+      color: #E8E8E2;
+      border: 1px solid #44443F;
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .raw-json-out.show { display: block; }
+
     .hidden { display: none; }
     .mono { font-family: var(--mono); }
   </style>
@@ -811,7 +827,7 @@
         <div>
           <div class="kicker">UNIT SG-04 // FIELD-CALIBRATED AGENT SECURITY BENCH</div>
           <h1>SKILLGUARD</h1>
-          <p>Deterministic 10-rule scanner, SHA-256 rug-pull lockfile &amp; Gemini Managed Agents guardrail compiler</p>
+          <p>Deterministic 10-rule scanner, SHA-256 rug-pull lockfile &amp; multi-runtime guardrail compiler (Claude Code &middot; Cursor &middot; Gemini &middot; CI)</p>
         </div>
       </div>
       <div class="status-badge" id="health-pill">
@@ -955,7 +971,11 @@
     <section class="simulator-panel">
       <div class="section-bar">
         <h2 class="section-title">Live Pre-Tool Hook Simulator</h2>
-        <span class="micro">CHANNEL: pre_tool_execution // POST /api/gate-test</span>
+        <div class="filter-strip" id="sim-runtime-pills">
+          <button class="pill active" data-rt="gemini" type="button">gemini</button>
+          <button class="pill" data-rt="claude" type="button">claude</button>
+          <button class="pill" data-rt="cursor" type="button">cursor</button>
+        </div>
       </div>
       <div class="row">
         <input class="grow" type="text" id="gate-cmd" value="pytest -v" placeholder="Enter command to evaluate via skillguard_gate.py..." />
@@ -968,16 +988,19 @@
         <button class="btn-ghost gate-chip" data-cmd="powershell -exec bypass" type="button">powershell -exec bypass</button>
       </div>
       <div class="verdict-banner" id="gate-verdict"></div>
+      <pre class="raw-json-out" id="gate-raw-json"></pre>
     </section>
 
     <!-- Compiled Guardrails Panel -->
     <section class="panel">
       <div class="section-bar">
         <div class="tabs">
-          <button class="btn-tab active" data-art="hooks_json" type="button">.agents/hooks.json</button>
-          <button class="btn-tab" data-art="network_allowlist" type="button">network.allowlist</button>
+          <button class="btn-tab active" data-art="claude_settings_json" type="button">Claude Code</button>
+          <button class="btn-tab" data-art="cursor_hooks_json" type="button">Cursor</button>
+          <button class="btn-tab" data-art="hooks_json" type="button">Gemini Managed Agents</button>
           <button class="btn-tab" data-art="gate_script" type="button">skillguard_gate.py</button>
-          <button class="btn-tab" data-art="sarif" type="button">SARIF</button>
+          <button class="btn-tab" data-art="network_allowlist" type="button">network.allowlist</button>
+          <button class="btn-tab" data-art="sarif" type="button">CI / SARIF</button>
         </div>
         <div class="row">
           <button class="btn-ghost" id="btn-copy-art" type="button">Copy Artifact</button>
@@ -986,10 +1009,10 @@
         </div>
       </div>
       <div class="where-to-save" id="where-to-save">
-        <strong>WHERE TO SAVE:</strong> Save to .agents/hooks.json — Registers the pre_tool_execution security hook in Gemini Managed Agents.
+        <strong>WHERE TO SAVE:</strong> Save to .claude/settings.json — Registers PreToolUse hook for Bash|Write|Edit in Claude Code.
       </div>
       <div class="code-wrap">
-        <pre id="artifact-viewer">// Compiled guardrails and SARIF 2.1.0 output will populate here after scanning.</pre>
+        <pre id="artifact-viewer">// Compiled multi-runtime guardrails and SARIF 2.1.0 output will populate here after scanning.</pre>
       </div>
     </section>
   </div>
@@ -1024,23 +1047,34 @@
         severityFilter: "ALL",
         quarantinedSkills: [],
         pendingQuarantine: null,
+        simRuntime: "gemini",
         artifacts: {
+          claude_settings_json: "",
+          cursor_hooks_json: "",
           hooks_json: "",
           network_allowlist: "",
           gate_script: "",
           sarif: ""
         },
-        activeArtifact: "hooks_json"
+        activeArtifact: "claude_settings_json"
       };
 
       const ARTIFACT_META = {
+        claude_settings_json: {
+          filename: "settings.json",
+          where: "Save to .claude/settings.json — Registers PreToolUse hook for Bash|Write|Edit in Claude Code."
+        },
+        cursor_hooks_json: {
+          filename: "hooks.json",
+          where: "Save to .cursor/hooks.json — Registers beforeShellExecution security hook in Cursor."
+        },
         hooks_json: {
           filename: "hooks.json",
           where: "Save to .agents/hooks.json — Registers the pre_tool_execution security hook in Gemini Managed Agents."
         },
         gate_script: {
           filename: "skillguard_gate.py",
-          where: "Save to .agents/skillguard_gate.py — Zero-dependency runtime gate that blocks dangerous shell/credential commands."
+          where: "Save to .claude/hooks/, .cursor/hooks/, or .agents/ — Shared zero-dependency gate supporting --runtime gemini|claude|cursor."
         },
         network_allowlist: {
           filename: "managed_agent_network.json",
@@ -1048,7 +1082,7 @@
         },
         sarif: {
           filename: "skillguard.sarif",
-          where: "Upload to GitHub Code Scanning — Fails CI pull requests when risky skills are added."
+          where: "Upload to GitHub Code Scanning — Fails CI pull requests when risky skills are added (works for any agent)."
         }
       };
 
@@ -1475,6 +1509,8 @@
         }
         renderFindings();
 
+        state.artifacts.claude_settings_json = JSON.stringify(data.claude_settings_json || {}, null, 2);
+        state.artifacts.cursor_hooks_json = JSON.stringify(data.cursor_hooks_json || {}, null, 2);
         state.artifacts.hooks_json = JSON.stringify(data.hooks_json, null, 2);
         state.artifacts.network_allowlist = JSON.stringify(data.network_allowlist, null, 2);
         state.artifacts.gate_script = data.gate_script;
@@ -1556,24 +1592,36 @@
         const cmd = overrideCmd !== undefined ? overrideCmd : el("gate-cmd").value;
         el("gate-cmd").value = cmd;
         const banner = el("gate-verdict");
+        const rawOut = el("gate-raw-json");
         banner.className = "verdict-banner allow";
-        banner.textContent = "EVALUATING...";
+        banner.textContent = "EVALUATING (" + state.simRuntime + ")...";
+        rawOut.classList.remove("show");
 
         try {
           const resp = await fetch("/api/gate-test", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ command: cmd, blocked_domains: [] })
+            body: JSON.stringify({
+              command: cmd,
+              blocked_domains: [],
+              runtime: state.simRuntime
+            })
           });
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.detail || "Gate test failed");
 
           if (data.decision === "allow") {
             banner.className = "verdict-banner allow";
-            banner.textContent = "ALLOW // Command cleared pre_tool_execution policy.";
+            banner.textContent = "ALLOW [" + data.runtime + "] // Command cleared security policy.";
           } else {
             banner.className = "verdict-banner deny";
-            banner.textContent = "DENY // " + (data.reason || "Blocked by policy");
+            banner.textContent = "DENY [" + data.runtime + "] // " + (data.reason || "Blocked by policy");
+          }
+          if (data.raw_response !== undefined) {
+            rawOut.textContent =
+              "// Native " + data.runtime + " hook JSON:\n" +
+              JSON.stringify(data.raw_response, null, 2);
+            rawOut.classList.add("show");
           }
         } catch (err) {
           banner.className = "verdict-banner deny";
@@ -1690,6 +1738,15 @@
 
       document.querySelectorAll(".gate-chip").forEach((btn) => {
         btn.addEventListener("click", () => runGateTest(btn.dataset.cmd));
+      });
+
+      document.querySelectorAll("#sim-runtime-pills .pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#sim-runtime-pills .pill").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          state.simRuntime = btn.dataset.rt;
+          runGateTest(el("gate-cmd").value);
+        });
       });
 
       loadHealth();
