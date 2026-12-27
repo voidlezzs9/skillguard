@@ -5,7 +5,6 @@
 <p>
   <a href="https://github.com/voidlezzs9/skillguard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/voidlezzs9/skillguard/ci.yml?branch=main&label=CI&style=flat-square&color=4ADE80&labelColor=161615" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-FACC15?style=flat-square&labelColor=161615" alt="Python 3.11+" />
-  <img src="https://img.shields.io/badge/Benchmark_F1-1.000-4ADE80?style=flat-square&labelColor=161615" alt="F1 1.000" />
   <img src="https://img.shields.io/badge/Runtimes-Claude_%C2%B7_Cursor_%C2%B7_Gemini_%C2%B7_CI-F5F5F0?style=flat-square&labelColor=161615" alt="Multi-Runtime" />
   <img src="https://img.shields.io/badge/Windows-.exe-FB923C?style=flat-square&labelColor=161615" alt="Windows .exe" />
   <img src="https://img.shields.io/badge/License-MIT-A1A19A?style=flat-square&labelColor=161615" alt="MIT License" />
@@ -14,9 +13,9 @@
 <p><strong>Scan untrusted AI agent skills, quarantine threats reversibly, catch supply-chain rug-pulls, and compile runtime pre-tool guardrails for Claude Code, Cursor, Gemini Managed Agents, and GitHub CI.</strong></p>
 
 <p>
-  <img src="docs/ui-preview.png" alt="SkillGuard Industrial Hardware Lab Security Console (drop screenshot at docs/ui-preview.png)" width="96%" />
+  <img src="docs/ui-preview.png" alt="SkillGuard Local Security Console UI" width="96%" />
   <br />
-  <sub><em>SkillGuard Security Console — Industrial Hardware Lab UI (offline-safe, zero external CDNs).</em></sub>
+  <sub><em>SkillGuard local web console (offline-safe, zero external CDNs).</em></sub>
 </p>
 
 </div>
@@ -74,14 +73,16 @@ python -m venv .venv
 
 ---
 
-## Benchmarks & Real-World Calibration
+## Real-World Calibration & CI Regression Suite
+
+A synthetic test suite passing 100% doesn't mean a scanner is usable on real repositories. After passing the 30-skill CI regression suite, running SkillGuard against **120 real-world agent skills** immediately exposed noisy false positives—specifically `SG-004` firing on benign single-IDE documentation paths and `SG-005` flagging `.env.example` templates. Fixing those three issues cut false blocks by 93% without losing detection on the regression suite:
 
 | Suite | Metric | Result | Notes |
 | :--- | :--- | ---: | :--- |
-| **30-Skill Benchmark** (`evals/benchmark.py`) | Precision / Recall / F1 | **1.0000 / 1.0000 / 1.0000** | `TP=15, FP=0, TN=15, FN=0`, **0.0000 FPR**, **0** missed rules |
-| **30-Skill Benchmark** (Latency) | p50 / p95 | **3.96 ms / 5.46 ms** | **238 skills/sec** (baseline run; CI-gated via `evals/test_gate.py`) |
-| **120 Real Local Skills** (`C:\Users\hrith\.agents\skills`) | `BLOCK` count | **14 → 1 (-93%)** | Calibrated `SG-004` + per-rule 2x repeat cap |
-| **120 Real Local Skills** (`C:\Users\hrith\.agents\skills`) | Total findings | **121 → 35 (-71%)** | `PASS` jumped **97 → 110**; sole `BLOCK` is a genuine `curl \| sh` |
+| **120 Real-World Agent Skills** | `BLOCK` count | **14 → 1 (-93%)** | Context-gated `SG-004` + per-rule 2x repeat cap |
+| **120 Real-World Agent Skills** | Total findings | **121 → 35 (-71%)** | `PASS` rose **97 → 110**; remaining `BLOCK` is a real `curl \| sh` |
+| **30-Skill CI Regression Suite** (`evals/benchmark.py`) | Pass rate | **30 / 30 passed** | `TP=15, FP=0, TN=15, FN=0` (CI-gated via `evals/test_gate.py`) |
+| **30-Skill CI Regression Suite** (Speed) | p50 / p95 | **~4 ms / ~5.5 ms** | ~238 skills/sec on CPU (deterministic static pass) |
 
 - **`.env.example` FP Fix (`SG-005`):** Excluded non-secret templates (`.env.example`, `.env.template`, `.env.sample`, `.env.dist`, `.env.default`, `.env.defaults`) while keeping `.env`, `.env.local`, `.env.production`, and `.env.example.local` flagged.
 - **Single-IDE Doc FP Fix (`SG-004`):** Benign single-IDE path mentions (`~/.cursor/projects/`, `~/.cursor/skills-cursor/`, `~/.agents/skills/`, `~/.codex/skills/`) no longer fire unless paired with hijack/stealth-persistence/enumeration cues or 2+ distinct agent folders.
@@ -199,6 +200,13 @@ All files below are emitted together inside `skillguard-guardrails.zip` via `POS
 ```
 
 ---
+
+## Known Limitations & Trade-offs
+
+- **Static regex/pattern blind spots:** Deterministic rules (`SG-001`–`SG-010`) catch obvious exfiltration, shell pipes, and credential reads in ~4 ms, but cannot track obfuscated or multi-file aliased variable flows (why AST taint analysis is next).
+- **Synthetic suite vs. real-world generalization:** The 30-skill benchmark is a deterministic CI regression gate, not a guarantee of zero false negatives on novel obfuscated payloads.
+- **Lockfile integrity scope:** `skillguard.lock.json` detects post-approval file tampering (SHA-256 drift) inside installed skill folders, but does not audit remote packages fetched dynamically at runtime.
+- **Optional `--llm` auditor role:** The Gemini semantic pass is defense-in-depth (with XML breakout sanitization), never a standalone security boundary.
 
 ## What I'd Build Next
 
