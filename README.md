@@ -3,7 +3,6 @@
 <img src="docs/banner.svg" alt="SkillGuard — Field-Calibrated Agent Security Bench" width="100%" />
 
 <p>
-  <a href="https://github.com/voidlezzs9/skillguard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/voidlezzs9/skillguard/ci.yml?branch=main&label=CI&style=flat-square&color=4ADE80&labelColor=161615" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-FACC15?style=flat-square&labelColor=161615" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Runtimes-Claude_%C2%B7_Cursor_%C2%B7_Gemini_%C2%B7_CI-F5F5F0?style=flat-square&labelColor=161615" alt="Multi-Runtime" />
   <img src="https://img.shields.io/badge/Windows-.exe-FB923C?style=flat-square&labelColor=161615" alt="Windows .exe" />
